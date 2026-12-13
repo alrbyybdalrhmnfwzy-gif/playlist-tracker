@@ -1,0 +1,80 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link rel="icon" type="image/png" href="favicon.png">
+    
+    <title>Playlist Progress Tracker</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="container">
+
+        <header>
+            <h1>My Learning Tracker</h1>
+            <p>Track your learning journey, one video at a time.</p>
+        </header>
+
+        <section class="input-section">
+            <h2>Add Your Playlist</h2>
+
+            <div class="input-group">
+                <input
+                    type="text"
+                    id="playlistLink"
+                    placeholder="Paste your YouTube playlist link..."
+                >
+                <button id="loadBtn" onclick="loadPlaylist()">
+                    Load Playlist
+                </button>
+            </div>
+
+            <p id="message"></p>
+        </section>
+
+        <section id="playlistSection" class="hidden">
+
+            <div class="stats">
+                <div class="stat-card">
+                    <h3>Total Videos</h3>
+                    <p id="totalVideos">0</p>
+                </div>
+
+                <div class="stat-card">
+                    <h3>Completed</h3>
+                    <p id="completedVideos">0</p>
+                </div>
+
+                <div class="stat-card">
+                    <h3>Remaining</h3>
+                    <p id="remainingVideos">0</p>
+                </div>
+            </div>
+
+            <div class="progress-section">
+                <div class="progress-header">
+                    <h2>Overall Progress</h2>
+                    <span id="percentage">0%</span>
+                </div>
+
+                <div class="progress-bar">
+                    <div id="progressFill"></div>
+                </div>
+            </div>
+
+            <div class="videos-section">
+                <h2>Playlist Videos</h2>
+                <div id="videoList"></div>
+            </div>
+
+        </section>
+
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
