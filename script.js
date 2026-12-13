@@ -1,8 +1,9 @@
-
+// حط الـ API Key الجديد بتاعك هنا
 const API_KEY = "AIzaSyAxdPUC-k1agKtL9LQ0TQ5Veis9j8pa7-8";
 
 let videos = [];
 let completedVideos = new Set();
+let currentPlaylistId = null;
 
 async function loadPlaylist() {
 
@@ -11,6 +12,7 @@ async function loadPlaylist() {
     const button = document.getElementById("loadBtn");
 
     message.textContent = "";
+    message.style.color = "#dc2626";
 
     const playlistId = getPlaylistId(link);
 
@@ -59,28 +61,27 @@ async function loadPlaylist() {
 
         } while (nextPageToken);
 
-        videos = allVideos.map(item => ({
+        const newVideos = allVideos.map(item => ({
             id: item.snippet.resourceId.videoId,
             title: item.snippet.title
         }));
 
-        if (videos.length === 0) {
+        if (newVideos.length === 0) {
             throw new Error("This playlist has no available videos.");
         }
 
-        const saved = localStorage.getItem(
-            "completed_" + playlistId
-        );
+        await addDurations(newVideos);
 
-        completedVideos = new Set(
-            saved ? JSON.parse(saved) : []
-        );
+        // بنغير البيانات بعد ما كل حاجة تتحمل بنجاح
+        videos = newVideos;
+        currentPlaylistId = playlistId;
 
-        // Remove saved IDs that no longer exist
+        const saved = localStorage.getItem("completed_" + playlistId);
         const validIds = new Set(videos.map(video => video.id));
 
+        // بنشيل الفيديوهات المحفوظة اللي مبقتش موجودة
         completedVideos = new Set(
-            [...completedVideos].filter(id => validIds.has(id))
+            (saved ? JSON.parse(saved) : []).filter(id => validIds.has(id))
         );
 
         renderVideos();
@@ -94,7 +95,6 @@ async function loadPlaylist() {
 
     } catch (error) {
 
-        message.style.color = "#dc2626";
         message.textContent = error.message;
 
     } finally {
@@ -106,13 +106,59 @@ async function loadPlaylist() {
 }
 
 
+async function addDurations(list) {
+
+    // الـ API بياخد 50 فيديو بس في المرة
+    for (let i = 0; i < list.length; i += 50) {
+
+        const batch = list.slice(i, i + 50);
+        const ids = batch.map(video => video.id).join(",");
+
+        const url =
+            `https://www.googleapis.com/youtube/v3/videos` +
+            `?part=contentDetails&id=${ids}&key=${API_KEY}`;
+
+        const response = await fetch(url);
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.error?.message || "Could not load durations."
+            );
+        }
+
+        const durations = new Map(
+            data.items.map(item => [item.id, item.contentDetails.duration])
+        );
+
+        batch.forEach(video => {
+            video.duration = formatDuration(durations.get(video.id));
+        });
+    }
+}
+
+
+// بتحول PT1H5M9S إلى 1:05:09
+function formatDuration(iso) {
+
+    if (!iso) return "N/A"; // فيديو خاص أو ممسوح
+
+    const [, d = 0, h = 0, m = 0, s = 0] =
+        iso.match(/P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?/);
+
+    const hours = Number(d) * 24 + Number(h);
+    const seconds = String(s).padStart(2, "0");
+
+    return hours > 0
+        ? `${hours}:${String(m).padStart(2, "0")}:${seconds}`
+        : `${m}:${seconds}`;
+}
+
+
 function getPlaylistId(link) {
 
     try {
-        const url = new URL(link);
-
-        return url.searchParams.get("list");
-
+        return new URL(link).searchParams.get("list");
     } catch {
         return null;
     }
@@ -130,7 +176,6 @@ function renderVideos() {
         const isCompleted = completedVideos.has(video.id);
 
         const item = document.createElement("div");
-
         item.className = "video-item";
 
         if (isCompleted) {
@@ -138,7 +183,6 @@ function renderVideos() {
         }
 
         const checkbox = document.createElement("input");
-
         checkbox.type = "checkbox";
         checkbox.checked = isCompleted;
 
@@ -157,12 +201,16 @@ function renderVideos() {
         });
 
         const title = document.createElement("span");
-
         title.className = "video-title";
         title.textContent = `${index + 1}. ${video.title}`;
 
+        const duration = document.createElement("span");
+        duration.className = "video-duration";
+        duration.textContent = video.duration;
+
         item.appendChild(checkbox);
         item.appendChild(title);
+        item.appendChild(duration);
 
         videoList.appendChild(item);
 
@@ -172,12 +220,9 @@ function renderVideos() {
 
 function saveProgress() {
 
-    const link = document.getElementById("playlistLink").value.trim();
-    const playlistId = getPlaylistId(link);
-
-    if (playlistId) {
+    if (currentPlaylistId) {
         localStorage.setItem(
-            "completed_" + playlistId,
+            "completed_" + currentPlaylistId,
             JSON.stringify([...completedVideos])
         );
     }
@@ -187,27 +232,18 @@ function saveProgress() {
 function updateProgress() {
 
     const total = videos.length;
+
     const completed = videos.filter(video =>
         completedVideos.has(video.id)
     ).length;
-
-    const remaining = total - completed;
 
     const percentage = total > 0
         ? Math.round((completed / total) * 100)
         : 0;
 
     document.getElementById("totalVideos").textContent = total;
-
-    document.getElementById("completedVideos")
-        .textContent = completed;
-
-    document.getElementById("remainingVideos")
-        .textContent = remaining;
-
-    document.getElementById("percentage")
-        .textContent = percentage + "%";
-
-    document.getElementById("progressFill")
-        .style.width = percentage + "%";
+    document.getElementById("completedVideos").textContent = completed;
+    document.getElementById("remainingVideos").textContent = total - completed;
+    document.getElementById("percentage").textContent = percentage + "%";
+    document.getElementById("progressFill").style.width = percentage + "%";
 }
